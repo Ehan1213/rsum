@@ -1,8 +1,8 @@
 use sha2::{self, Digest, Sha256};
-use std::fmt;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::{env, process::ExitCode};
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
 
@@ -43,11 +43,20 @@ fn main() -> ExitCode {
     }
     let hash = hasher.finalize();
 
-    print!("SHA-256 hash of {} is: ", args[1]);
+    let mut hashstr = String::new();
     for b in hash.iter() {
-        print!("{:02x}", b);
+        hashstr.push_str(&format!("{:02x}", b));
     }
-    println!();
 
-    ExitCode::SUCCESS
+    println!("SHA-256 hash of {} is: {}", args[1], hashstr);
+
+    if args.len() == 3 && !hashstr.eq_ignore_ascii_case(&args[2]) {
+        eprintln!("HASHES DO NOT MATCH");
+        ExitCode::FAILURE
+    } else if args.len() == 3 && hashstr.eq_ignore_ascii_case(&args[2]) {
+        println!("MATCH");
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::SUCCESS
+    }
 }
