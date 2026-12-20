@@ -1,15 +1,53 @@
-use std::env;
-
-fn main() {
+use sha2::{self, Digest, Sha256};
+use std::fmt;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+use std::{env, process::ExitCode};
+fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
 
-    if args.len() > 3 || args.len() < 2 {
-        println!("Usage: {} [Path-To-File] (Hash-To-Check)", args[0]);
-        return;
+    if !(2..=3).contains(&args.len()) {
+        eprintln!("Usage: {} <Path-To-File> [Hash-To-Check]", args[0]);
+        return ExitCode::from(2);
     }
 
-    match std::fs::File::open(&args[1]) {
-        Ok(_) => println!("got file"),
-        Err(e) => println!("{e} on {}", args[1]),
+    let file = match File::open(&args[1]) {
+        Ok(file) => file,
+        Err(e) => {
+            eprintln!("Error opening '{}': {e}", args[1]);
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let mut reader = BufReader::new(file);
+    let mut hasher = Sha256::new();
+
+    loop {
+        let buffer = match reader.fill_buf() {
+            Ok(buffer) => buffer,
+            Err(e) => {
+                eprintln!("Error filling buffer '{}': {e}", args[1]);
+                return ExitCode::FAILURE;
+            }
+        };
+
+        let length = buffer.len();
+
+        if length == 0 {
+            break;
+        }
+
+        hasher.update(buffer);
+
+        reader.consume(length);
     }
+    let hash = hasher.finalize();
+
+    print!("SHA-256 hash of {} is: ", args[1]);
+    for b in hash.iter() {
+        print!("{:02x}", b);
+    }
+    println!();
+
+    ExitCode::SUCCESS
 }
