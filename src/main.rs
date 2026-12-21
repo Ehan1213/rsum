@@ -1,8 +1,8 @@
 use sha2::{self, Digest, Sha256};
-use std::fs::{File, symlink_metadata};
+use std::fs::{File, read_dir, symlink_metadata};
 
 use std::io::{self, BufRead, BufReader};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::{env, process::ExitCode};
 
 use crate::FilePathTypes::{Dir, Other, SymLink};
@@ -27,6 +27,26 @@ fn classify_path(path: &Path) -> Result<FilePathTypes, std::io::Error> {
     } else {
         Ok(Other)
     }
+}
+
+fn process_path(path: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
+    let mut path_list: Vec<PathBuf> = Vec::new();
+
+    match classify_path(path)? {
+        FilePathTypes::File => path_list.push(path.to_owned()),
+
+        FilePathTypes::Dir => {
+            for maybe_file in read_dir(path)? {
+                let file = maybe_file?;
+                path_list.extend(process_path(&file.path())?)
+            }
+        }
+
+        FilePathTypes::SymLink => {}
+
+        FilePathTypes::Other => {}
+    }
+    Ok(path_list)
 }
 
 fn get_hex<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
@@ -77,32 +97,31 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
-    let file_path = Path::new(&args[1]);
-
-    let hashed_string = match hash_file(file_path) {
-        Ok(hashed_string) => hashed_string,
+    let path_list = match process_path(Path::new(&args[1])) {
+        Ok(path_list) => path_list,
         Err(e) => {
-            eprintln!("Error hashing '{:?}': {e}", file_path);
+            eprintln!("Error processing path {e}");
             return ExitCode::FAILURE;
         }
     };
 
-    println!("{hashed_string}  {}", file_path.display());
+    let mut failed = false;
 
-    if let Some(input) = args.get(2) {
-        if input.chars().count() != 64 {
-            eprintln!("User passed invalid hash");
-            return ExitCode::FAILURE;
+    for item in path_list {
+        match hash_file(&item) {
+            Ok(hash) => {
+                println!("{hash}  {}", item.display());
+            }
+            Err(e) => {
+                eprintln!("Error on {e}: {}", item.display());
+                failed = true
+            }
         }
-        let matched = hashed_string.eq_ignore_ascii_case(input);
+    }
 
-        if !matched {
-            eprintln!("HASHES DO NOT MATCH");
-            return ExitCode::FAILURE;
-        } else {
-            println!("MATCH");
-        }
-    };
+    if failed {
+        return ExitCode::FAILURE;
+    }
 
     ExitCode::SUCCESS
 }
