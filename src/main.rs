@@ -4,6 +4,8 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader};
 use std::{env, process::ExitCode};
 
+const READ_BUFFER: usize = 65536;
+
 fn hash_file<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
     let mut hasher = Sha256::new();
 
@@ -24,6 +26,14 @@ fn hash_file<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
     Ok(hash.into())
 }
 
+fn format_hash(hex: [u8; 32]) -> String {
+    let mut hashstr = String::new();
+    for b in hex.iter() {
+        hashstr.push_str(&format!("{:02x}", b));
+    }
+    hashstr
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
 
@@ -40,44 +50,46 @@ fn main() -> ExitCode {
         }
     };
 
-    let mut reader = BufReader::new(file);
-    let mut hasher = Sha256::new();
+    let reader = BufReader::with_capacity(READ_BUFFER, file);
 
-    loop {
-        let buffer = match reader.fill_buf() {
-            Ok(buffer) => buffer,
-            Err(e) => {
-                eprintln!("Error filling buffer '{}': {e}", args[1]);
-                return ExitCode::FAILURE;
-            }
-        };
-
-        let length = buffer.len();
-
-        if length == 0 {
-            break;
+    let hex = match hash_file(reader) {
+        Ok(hex) => hex,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
         }
+    };
 
-        hasher.update(buffer);
-
-        reader.consume(length);
-    }
-    let hash: sha2::digest::Output<sha2::Sha256> = hasher.finalize();
-
-    let mut hashstr = String::new();
-    for b in hash.iter() {
-        hashstr.push_str(&format!("{:02x}", b));
-    }
+    let hashstr = format_hash(hex);
 
     println!("SHA-256 hash of {} is: {}", args[1], hashstr);
 
-    if args.len() == 3 && !hashstr.eq_ignore_ascii_case(&args[2]) {
-        eprintln!("HASHES DO NOT MATCH");
-        ExitCode::FAILURE
-    } else if args.len() == 3 && hashstr.eq_ignore_ascii_case(&args[2]) {
-        println!("MATCH");
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::SUCCESS
+    if let Some(input) = args.get(2) {
+        if input.chars().count() != 64 {
+            eprintln!("User passed invalid hash");
+            return ExitCode::FAILURE;
+        }
+        let matched = hashstr.eq_ignore_ascii_case(input);
+
+        if !matched {
+            eprintln!("HASHES DO NOT MATCH");
+            return ExitCode::FAILURE;
+        } else {
+            println!("MATCH");
+        }
+    };
+
+    ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn format_zeros() {
+        assert_eq!(
+            format_hash([0u8; 32]),
+            "0000000000000000000000000000000000000000000000000000000000000000"
+        )
     }
 }
