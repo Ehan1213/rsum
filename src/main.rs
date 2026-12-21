@@ -1,12 +1,35 @@
 use sha2::{self, Digest, Sha256};
-use std::fs::File;
+use std::fs::{File, symlink_metadata};
 
 use std::io::{self, BufRead, BufReader};
+use std::path::Path;
 use std::{env, process::ExitCode};
+
+use crate::FilePathTypes::{Dir, Other, SymLink};
 
 const READ_BUFFER: usize = 65536;
 
-fn hash_file<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
+enum FilePathTypes {
+    File,
+    SymLink,
+    Dir,
+    Other,
+}
+
+fn classify_path(path: &Path) -> Result<FilePathTypes, std::io::Error> {
+    let metadata = symlink_metadata(path)?;
+    if metadata.is_symlink() {
+        Ok(SymLink)
+    } else if metadata.is_dir() {
+        Ok(Dir)
+    } else if metadata.is_file() {
+        Ok(FilePathTypes::File)
+    } else {
+        Ok(Other)
+    }
+}
+
+fn get_hex<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
     let mut hasher = Sha256::new();
 
     loop {
@@ -27,11 +50,23 @@ fn hash_file<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
 }
 
 fn format_hash(hex: [u8; 32]) -> String {
-    let mut hashstr = String::new();
+    let mut hashed_string = String::new();
     for b in hex.iter() {
-        hashstr.push_str(&format!("{:02x}", b));
+        hashed_string.push_str(&format!("{:02x}", b));
     }
-    hashstr
+    hashed_string
+}
+
+fn hash_file(path: &Path) -> Result<String, io::Error> {
+    let file = File::open(path)?;
+
+    let reader = BufReader::with_capacity(READ_BUFFER, file);
+
+    let hex = get_hex(reader)?;
+
+    let hashed_string = format_hash(hex);
+
+    Ok(hashed_string)
 }
 
 fn main() -> ExitCode {
@@ -42,34 +77,24 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
-    let file = match File::open(&args[1]) {
-        Ok(file) => file,
+    let file_path = Path::new(&args[1]);
+
+    let hashed_string = match hash_file(file_path) {
+        Ok(hashed_string) => hashed_string,
         Err(e) => {
-            eprintln!("Error opening '{}': {e}", args[1]);
+            eprintln!("Error hashing '{:?}': {e}", file_path);
             return ExitCode::FAILURE;
         }
     };
 
-    let reader = BufReader::with_capacity(READ_BUFFER, file);
-
-    let hex = match hash_file(reader) {
-        Ok(hex) => hex,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::FAILURE;
-        }
-    };
-
-    let hashstr = format_hash(hex);
-
-    println!("SHA-256 hash of {} is: {}", args[1], hashstr);
+    println!("{hashed_string}  {}", file_path.display());
 
     if let Some(input) = args.get(2) {
         if input.chars().count() != 64 {
             eprintln!("User passed invalid hash");
             return ExitCode::FAILURE;
         }
-        let matched = hashstr.eq_ignore_ascii_case(input);
+        let matched = hashed_string.eq_ignore_ascii_case(input);
 
         if !matched {
             eprintln!("HASHES DO NOT MATCH");

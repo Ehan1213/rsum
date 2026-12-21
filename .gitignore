@@ -18,3 +18,6 @@ Cargo.lock
 
 # rustc internal compiler error stack traces
 rustc-ice-*.txt
+
+# Bench marking
+/results/**
