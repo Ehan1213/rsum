@@ -1,7 +1,28 @@
 use sha2::{self, Digest, Sha256};
 use std::fs::File;
-use std::io::{BufRead, BufReader};
+
+use std::io::{self, BufRead, BufReader};
 use std::{env, process::ExitCode};
+
+fn hash_file<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
+    let mut hasher = Sha256::new();
+
+    loop {
+        let buffer = &source.fill_buf()?;
+
+        let length = buffer.len();
+
+        if length == 0 {
+            break;
+        }
+
+        hasher.update(buffer);
+
+        source.consume(length);
+    }
+    let hash: sha2::digest::Output<sha2::Sha256> = hasher.finalize();
+    Ok(hash.into())
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
@@ -41,7 +62,7 @@ fn main() -> ExitCode {
 
         reader.consume(length);
     }
-    let hash = hasher.finalize();
+    let hash: sha2::digest::Output<sha2::Sha256> = hasher.finalize();
 
     let mut hashstr = String::new();
     for b in hash.iter() {
