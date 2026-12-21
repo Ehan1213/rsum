@@ -4,6 +4,8 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader};
 use std::{env, process::ExitCode};
 
+const READ_BUFFER: usize = 65536;
+
 fn hash_file<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
     let mut hasher = Sha256::new();
 
@@ -48,7 +50,7 @@ fn main() -> ExitCode {
         }
     };
 
-    let reader = BufReader::new(file);
+    let reader = BufReader::with_capacity(READ_BUFFER, file);
 
     let hex = match hash_file(reader) {
         Ok(hex) => hex,
@@ -78,4 +80,16 @@ fn main() -> ExitCode {
     };
 
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn format_zeros() {
+        assert_eq!(
+            format_hash([0u8; 32]),
+            "0000000000000000000000000000000000000000000000000000000000000000"
+        )
+    }
 }
