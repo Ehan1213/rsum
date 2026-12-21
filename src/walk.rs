@@ -1,5 +1,9 @@
+use rayon::iter::ParallelIterator;
 use std::fs::{read_dir, symlink_metadata};
+use std::io;
 use std::path::{Path, PathBuf};
+
+use rayon::iter::IntoParallelRefIterator;
 
 enum FilePathTypes {
     File,
@@ -28,13 +32,19 @@ pub fn process_path(path: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
         FilePathTypes::File => path_list.push(path.to_owned()),
 
         FilePathTypes::Dir => {
-            for maybe_file in read_dir(path)? {
-                let file = maybe_file?;
-                path_list.extend(process_path(&file.path())?)
-            }
+            let entries: Vec<PathBuf> = read_dir(path)?
+                .map(|res: Result<std::fs::DirEntry, io::Error>| {
+                    res.map(|e: std::fs::DirEntry| e.path())
+                })
+                .collect::<io::Result<Vec<_>>>()?;
+            let collection: Result<Vec<Vec<PathBuf>>, io::Error> =
+                entries.par_iter().map(|e| process_path(e)).collect();
+            path_list.extend(collection?.into_iter().flatten());
         }
 
-        FilePathTypes::SymLink => {}
+        FilePathTypes::SymLink => {
+            eprintln!("Skippping SymLink at path: {}", path.display())
+        }
 
         FilePathTypes::Other => {}
     }
