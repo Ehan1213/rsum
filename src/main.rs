@@ -1,9 +1,9 @@
+use clap::Parser;
 use sha2::{self, Digest, Sha256};
 use std::fs::{File, read_dir, symlink_metadata};
-
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::{env, process::ExitCode};
+use std::process::ExitCode;
 
 use crate::FilePathTypes::{Dir, Other, SymLink};
 
@@ -89,23 +89,29 @@ fn hash_file(path: &Path) -> Result<String, io::Error> {
     Ok(hashed_string)
 }
 
+#[derive(Parser)]
+#[command(version, about, long_about = None)]
+struct Cli {
+    #[arg(required = true)]
+    paths: Vec<PathBuf>,
+}
+
 fn main() -> ExitCode {
-    let args: Vec<String> = env::args().collect();
-
-    if !(2..=3).contains(&args.len()) {
-        eprintln!("Usage: {} <Path-To-File> [Hash-To-Check]", args[0]);
-        return ExitCode::from(2);
-    }
-
-    let path_list = match process_path(Path::new(&args[1])) {
-        Ok(path_list) => path_list,
-        Err(e) => {
-            eprintln!("Error processing path {e}");
-            return ExitCode::FAILURE;
-        }
-    };
+    let cli = Cli::parse();
 
     let mut failed = false;
+
+    let mut path_list = Vec::new();
+
+    for path in cli.paths {
+        match process_path(&path) {
+            Ok(found) => path_list.extend(found),
+            Err(e) => {
+                eprintln!("Error processing path {e}");
+                failed = true
+            }
+        };
+    }
 
     for item in path_list {
         match hash_file(&item) {
