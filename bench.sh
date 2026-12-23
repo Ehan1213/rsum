@@ -56,6 +56,7 @@ for set in "${SETS[@]}"; do
       -n "xargs -P" "find $T -type f -print0 | xargs -0 -P$(nproc) -n64 sha256sum"
       -n b3sum      "find $T -type f -print0 | xargs -0 b3sum"
       -n hashit     "hashit $T"
+      -n rgh "$HOME/.cargo/bin/rgh digest file -a sha256 --recursive --threads auto --no-progress $T"
     )
     hyperfine --metrics time_wall_clock:s,memory_peak_resident:MiB --shell=default $EXTRA --prepare "$PREP" \
       --export-markdown "$OUT/$set-$mode.md" \
