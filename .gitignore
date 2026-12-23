@@ -21,3 +21,7 @@ rustc-ice-*.txt
 
 # Bench marking
 /results/**
+
+# Sys bench results
+perf.*
+profile.*
