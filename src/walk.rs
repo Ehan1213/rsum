@@ -58,7 +58,7 @@ pub fn process_path(root_path: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
             }
 
             FilePathTypes::SymLink => {
-                eprintln!("Skippping SymLink at path: {}", child.display())
+                eprintln!("Skipping SymLink at path: {}", child.display())
             }
 
             FilePathTypes::Other => {}
