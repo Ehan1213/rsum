@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use rayon::iter::IntoParallelRefIterator;
 
-enum FilePathTypes {
+enum FilePathType {
     File,
     SymLink,
     Dir,
@@ -17,53 +17,91 @@ struct DirData {
     file_type: std::fs::FileType,
 }
 
-fn classify_path(file_type: FileType) -> FilePathTypes {
+pub struct WalkFail {
+    pub error: io::Error,
+    pub path: PathBuf,
+}
+
+fn classify_path(file_type: FileType) -> FilePathType {
     if file_type.is_symlink() {
-        FilePathTypes::SymLink
+        FilePathType::SymLink
     } else if file_type.is_dir() {
-        FilePathTypes::Dir
+        FilePathType::Dir
     } else if file_type.is_file() {
-        FilePathTypes::File
+        FilePathType::File
     } else {
-        FilePathTypes::Other
+        FilePathType::Other
     }
 }
 
-pub fn process_path(root_path: &Path) -> Result<Vec<PathBuf>, std::io::Error> {
-    let root_data = symlink_metadata(root_path)?;
+pub fn process_path(root_path: &Path) -> Vec<Result<PathBuf, WalkFail>> {
+    let root_data = match symlink_metadata(root_path) {
+        Ok(r) => r,
+        Err(error) => {
+            return vec![Err(WalkFail {
+                error,
+                path: root_path.to_path_buf(),
+            })];
+        }
+    };
     let root_type = classify_path(root_data.file_type());
 
-    fn walk(child: &Path, kind: FilePathTypes) -> Result<Vec<PathBuf>, std::io::Error> {
-        let mut path_list: Vec<PathBuf> = Vec::new();
+    fn walk(child: &Path, kind: FilePathType) -> Vec<Result<PathBuf, WalkFail>> {
+        let mut results: Vec<Result<PathBuf, WalkFail>> = Vec::new();
         match kind {
-            FilePathTypes::File => path_list.push(child.to_owned()),
+            FilePathType::File => results.push(Ok(child.to_owned())),
 
-            FilePathTypes::Dir => {
-                let entries: Vec<DirData> = read_dir(child)?
-                    .map(|res: Result<std::fs::DirEntry, io::Error>| {
-                        res.and_then(|e: std::fs::DirEntry| {
-                            let data = DirData {
+            FilePathType::Dir => {
+                let dir_iter: std::fs::ReadDir = match read_dir(child) {
+                    Ok(iter) => iter,
+                    Err(error) => {
+                        results.push(Err(WalkFail {
+                            error,
+                            path: child.to_path_buf(),
+                        }));
+                        return results;
+                    }
+                };
+
+                let mut entries = Vec::new();
+                for res in dir_iter {
+                    match res {
+                        Ok(e) => match e.file_type() {
+                            Ok(file_type) => entries.push(DirData {
                                 path: e.path(),
-                                file_type: e.file_type()?,
-                            };
-                            Ok(data)
-                        })
-                    })
-                    .collect::<io::Result<Vec<DirData>>>()?;
-                let collection: Result<Vec<Vec<PathBuf>>, io::Error> = entries
+                                file_type,
+                            }),
+                            // Captures the exact child path if `file_type()` fails
+                            Err(error) => results.push(Err(WalkFail {
+                                error,
+                                path: e.path(),
+                            })),
+                        },
+                        // Captures the parent dir path if reading the next entry fails
+                        Err(error) => results.push(Err(WalkFail {
+                            error,
+                            path: child.to_path_buf(),
+                        })),
+                    }
+                }
+
+                // 3. Recurse in parallel and flatten all sub-results into `results`
+                let sub_results: Vec<Result<PathBuf, WalkFail>> = entries
                     .par_iter()
-                    .map(|e| walk(&e.path, classify_path(e.file_type)))
+                    .flat_map(|e| walk(&e.path, classify_path(e.file_type)))
                     .collect();
-                path_list.extend(collection?.into_iter().flatten());
+
+                results.extend(sub_results);
             }
 
-            FilePathTypes::SymLink => {
+            FilePathType::SymLink => {
                 eprintln!("Skipping SymLink at path: {}", child.display())
             }
 
-            FilePathTypes::Other => {}
+            FilePathType::Other => {}
         }
-        Ok(path_list)
+
+        results
     }
 
     walk(root_path, root_type)

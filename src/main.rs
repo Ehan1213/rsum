@@ -34,16 +34,25 @@ fn main() -> ExitCode {
     let mut path_list = Vec::new();
 
     for path in cli.paths {
-        match process_path(&path) {
-            Ok(found) => path_list.extend(found),
-            Err(e) => {
-                eprintln!("Error processing path {e}");
-                failed = true;
-            }
-        };
+        path_list.extend(process_path(&path));
     }
 
-    let results: Vec<_> = path_list
+    let mut files = Vec::new();
+
+    for res in path_list {
+        match res {
+            Ok(p) => files.push(p),
+            Err(error) => {
+                failed = true;
+                eprintln!(
+                    "Walking failed on {0} with: {1}",
+                    error.path.display(),
+                    error.error,
+                )
+            }
+        }
+    }
+    let hash_list: Vec<FileHash> = files
         .par_iter()
         .map(|p| FileHash {
             hash: hash_file(p),
@@ -51,21 +60,21 @@ fn main() -> ExitCode {
         })
         .collect();
 
-    failed |= results.iter().any(|r| r.hash.is_err());
+    failed |= hash_list.iter().any(|r| r.hash.is_err());
 
     let stdout = io::stdout();
     let mut out = BufWriter::new(stdout.lock());
 
-    for result in &results {
-        match &result.hash {
-            Ok(h) => match writeln!(out, "{h}  {}", result.path.display()) {
+    for hash in &hash_list {
+        match &hash.hash {
+            Ok(h) => match writeln!(out, "{h}  {}", hash.path.display()) {
                 Ok(_) => {}
                 Err(e) => {
-                    eprintln!("Error {e} on {}", result.path.display());
+                    eprintln!("Error {e} on {}", hash.path.display());
                     failed = true;
                 }
             },
-            Err(e) => eprintln!("Error on {}: {e}", result.path.display()),
+            Err(e) => eprintln!("Error on {}: {e}", hash.path.display()),
         }
     }
 
