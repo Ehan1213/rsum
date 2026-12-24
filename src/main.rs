@@ -39,7 +39,6 @@ fn main() -> ExitCode {
             Err(e) => {
                 eprintln!("Error processing path {e}");
                 failed = true;
-                break;
             }
         };
     }
