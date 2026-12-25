@@ -62,4 +62,22 @@ mod tests {
             "0000000000000000000000000000000000000000000000000000000000000000"
         )
     }
+    #[test]
+    fn abc_hash() {
+        let slice = &b"abc"[..];
+        let hex = get_hex(slice).unwrap();
+        assert_eq!(
+            format_hash(hex),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        )
+    }
+    #[test]
+    fn null_hash() {
+        let slice = &b""[..];
+        let hex = get_hex(slice).unwrap();
+        assert_eq!(
+            format_hash(hex),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        )
+    }
 }
