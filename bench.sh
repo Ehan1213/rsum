@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Usage: ./bench.sh            -> correctness check + everything
-#        MINE_ONLY=1 ./bench.sh -> correctness check + only hash-cli (fast loop while you iterate)
+#        MINE_ONLY=1 ./bench.sh -> correctness check + only rsum (fast loop while you iterate)
 set -euo pipefail
-cd ~/personal-projects/c-stuff/hashcli/rust
+cd "$(dirname "$0")"
 
 C=~/bench-corpus
 OUT=results/$(date +%F_%H%M); mkdir -p "$OUT"
-ME=$PWD/target/release/hash-cli
+ME=$PWD/target/release/rsum
 MINE_ONLY="${MINE_ONLY:-}"
 SETS=(huge.bin tiny mixed)
 export LC_ALL=C   # byte-order sort, so both sides sort the same way
 
-# Compare hash-cli against sha256sum on one tree. Sorted, because parallel runs won't keep order.
+# Compare rsum against sha256sum on one tree. Sorted, because parallel runs won't keep order.
 check_correctness() {
     local tree=$1 ours theirs
     ours=$(mktemp); theirs=$(mktemp)
@@ -21,7 +21,7 @@ check_correctness() {
         echo "PASS $tree: $(wc -l < "$ours") files match sha256sum"
         rm -f "$ours" "$theirs"
     else
-        echo "FAIL $tree: hash-cli output differs from sha256sum" >&2
+        echo "FAIL $tree: rsum output differs from sha256sum" >&2
         rm -f "$ours" "$theirs"
         return 1
     fi
@@ -42,7 +42,7 @@ trap 'kill $KEEPALIVE' EXIT
 
 for set in "${SETS[@]}"; do
   T=$C/$set
-  MINE="$ME $T"   # hash-cli walks directories itself, so no per-file find -exec
+  MINE="$ME $T"   # rsum walks directories itself, so no per-file find -exec
 
   for mode in warm cold; do
     if [ $mode = cold ]; then
@@ -50,7 +50,7 @@ for set in "${SETS[@]}"; do
     else
       PREP="true"; EXTRA="--warmup 1 --min-runs 3 --max-runs 10"
     fi
-    CMDS=(-n hash-cli "$MINE")
+    CMDS=(-n rsum "$MINE")
     [ -z "$MINE_ONLY" ] && CMDS+=(
       -n sha256sum  "find $T -type f -exec sha256sum {} +"
       -n "xargs -P" "find $T -type f -print0 | xargs -0 -P$(nproc) -n64 sha256sum"

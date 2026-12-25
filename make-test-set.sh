@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild the hash-cli benchmark corpus.
+# Rebuild the rsum benchmark corpus.
 # Usage: ./make-corpus.sh [DEST]     (default: ~/bench-corpus)
 # Sets that already exist are skipped; delete one to rebuild it.
 set -euo pipefail

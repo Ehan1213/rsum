@@ -1,7 +1,10 @@
 [package]
-name = "hash-cli"
+name = "rsum"
 version = "0.1.0"
 edition = "2024"
+description = "Fast parallel SHA-256 hashing for files and directories"
+license = "MIT"
+repository = "https://github.com/Ehan1213/rsum"
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
