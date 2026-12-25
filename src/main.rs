@@ -79,6 +79,11 @@ fn main() -> ExitCode {
         }
     }
 
+    if let Err(e) = out.flush() {
+        eprintln!("Error on writing to stdout: {e}");
+        failed = true;
+    }
+
     if failed {
         return ExitCode::FAILURE;
     }
