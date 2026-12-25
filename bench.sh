@@ -15,7 +15,7 @@ export LC_ALL=C   # byte-order sort, so both sides sort the same way
 check_correctness() {
     local tree=$1 ours theirs
     ours=$(mktemp); theirs=$(mktemp)
-    "$ME" "$tree" | sort > "$ours"
+    "$ME" -r "$tree" | sort > "$ours"
     find "$tree" -type f -print0 | xargs -0 -r sha256sum | sort > "$theirs"
     if diff -u "$theirs" "$ours"; then
         echo "PASS $tree: $(wc -l < "$ours") files match sha256sum"
@@ -42,7 +42,7 @@ trap 'kill $KEEPALIVE' EXIT
 
 for set in "${SETS[@]}"; do
   T=$C/$set
-  MINE="$ME $T"   # rsum walks directories itself, so no per-file find -exec
+  MINE="$ME -r $T"   # rsum walks directories itself, so no per-file find -exec
 
   for mode in warm cold; do
     if [ $mode = cold ]; then

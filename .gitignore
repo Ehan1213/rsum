@@ -24,3 +24,4 @@ rustc-ice-*.txt
 # Sys bench results
 perf.*
 profile.*
+

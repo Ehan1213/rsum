@@ -16,8 +16,14 @@ struct Cli {
     #[arg(required = true)]
     paths: Vec<PathBuf>,
 
-    #[arg(short, long)]
+    #[arg(short = 'j', long)]
     threads: Option<u8>,
+
+    #[arg(short, long)]
+    recurse: bool,
+
+    #[arg(short, long)]
+    expect: Option<String>,
 }
 
 fn main() -> ExitCode {
@@ -34,7 +40,7 @@ fn main() -> ExitCode {
     let mut path_list = Vec::new();
 
     for path in cli.paths {
-        path_list.extend(process_path(&path));
+        path_list.extend(process_path(&path, cli.recurse));
     }
 
     let mut files = Vec::new();
@@ -52,6 +58,14 @@ fn main() -> ExitCode {
             }
         }
     }
+
+    if let Some(_expect) = &cli.expect
+        && files.len() != 1
+    {
+        eprintln!("Error: Expected 1 file to compare to input hash");
+        return ExitCode::FAILURE;
+    }
+
     let hash_list: Vec<FileHash> = files
         .par_iter()
         .map(|p| FileHash {
@@ -68,7 +82,14 @@ fn main() -> ExitCode {
     for hash in &hash_list {
         match &hash.hash {
             Ok(h) => match writeln!(out, "{h}  {}", hash.path.display()) {
-                Ok(_) => {}
+                Ok(_) => {
+                    if let Some(expect) = &cli.expect
+                        && !h.eq_ignore_ascii_case(expect)
+                    {
+                        eprintln!("Error input hash: {expect} does not match {h}");
+                        return ExitCode::FAILURE;
+                    }
+                }
                 Err(e) => {
                     eprintln!("Error {e} on {}", hash.path.display());
                     failed = true;

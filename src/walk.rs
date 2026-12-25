@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use rayon::iter::IntoParallelRefIterator;
 
+#[derive(PartialEq)]
 enum FilePathType {
     File,
     SymLink,
@@ -34,7 +35,7 @@ fn classify_path(file_type: FileType) -> FilePathType {
     }
 }
 
-pub fn process_path(root_path: &Path) -> Vec<Result<PathBuf, WalkFail>> {
+pub fn process_path(root_path: &Path, recurse_flag: bool) -> Vec<Result<PathBuf, WalkFail>> {
     let root_data = match symlink_metadata(root_path) {
         Ok(r) => r,
         Err(error) => {
@@ -103,6 +104,11 @@ pub fn process_path(root_path: &Path) -> Vec<Result<PathBuf, WalkFail>> {
 
         results
     }
-
+    if root_type == crate::walk::FilePathType::Dir && !recurse_flag {
+        return vec![Err(WalkFail {
+            error: io::Error::from(io::ErrorKind::IsADirectory),
+            path: root_path.to_path_buf(),
+        })];
+    }
     walk(root_path, root_type)
 }
