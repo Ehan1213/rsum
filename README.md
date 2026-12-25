@@ -9,7 +9,7 @@ Output uses the same `<hash>  <path>` format as `sha256sum`, but rsum walks dire
 Requires a recent stable Rust toolchain.
 
 ```sh
-cargo install --git https://github.com/Ehan1213/rsum
+cargo install rsum
 ```
 
 ## Usage
