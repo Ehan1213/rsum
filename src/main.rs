@@ -72,6 +72,7 @@ fn main() -> ExitCode {
                 Err(e) => {
                     eprintln!("Error {e} on {}", hash.path.display());
                     failed = true;
+                    break;
                 }
             },
             Err(e) => eprintln!("Error on {}: {e}", hash.path.display()),
