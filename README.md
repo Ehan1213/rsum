@@ -6,7 +6,25 @@ Output uses the same `<hash>  <path>` format as `sha256sum`, while walking direc
 
 ## Install
 
-Requires a recent stable Rust toolchain.
+### Prebuilt binaries (recommended)
+
+**macOS / Linux:**
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/Ehan1213/rsum/releases/latest/download/rsum-installer.sh | sh
+```
+
+**Windows (PowerShell):**
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/Ehan1213/rsum/releases/latest/download/rsum-installer.ps1 | iex"
+```
+
+Prebuilt archives are published on the [GitHub Releases](https://github.com/Ehan1213/rsum/releases) page for Linux (`x86_64`, `aarch64`), macOS (`x86_64`, `aarch64`), and Windows (`x86_64`).
+
+### From source (crates.io)
+
+Requires a recent stable Rust toolchain:
 
 ```sh
 cargo install rsum
