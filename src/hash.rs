@@ -1,11 +1,11 @@
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
-    io::{self, BufRead, BufReader},
+    io::{self, BufRead, BufReader, Read},
     path::{Path, PathBuf},
 };
 
-const READ_BUFFER: usize = 65536;
+pub const READ_BUFFER: usize = 128 * 1024;
 
 pub struct FileHash {
     pub path: PathBuf,
@@ -32,24 +32,27 @@ fn get_hex<T: BufRead>(mut source: T) -> Result<[u8; 32], io::Error> {
     Ok(hash.into())
 }
 
-fn format_hash(hex: [u8; 32]) -> String {
-    let mut hashed_string = String::new();
-    for b in hex.iter() {
-        hashed_string.push_str(&format!("{:02x}", b));
+pub(crate) fn format_hash(hex: [u8; 32]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut hashed_string = String::with_capacity(64);
+    for b in hex {
+        hashed_string.push(HEX[(b >> 4) as usize] as char);
+        hashed_string.push(HEX[(b & 0x0f) as usize] as char);
     }
     hashed_string
 }
 
+#[allow(dead_code)]
+pub fn hash_reader<R: Read>(reader: R) -> Result<String, io::Error> {
+    let reader = BufReader::with_capacity(READ_BUFFER, reader);
+    let hex = get_hex(reader)?;
+    Ok(format_hash(hex))
+}
+
+#[allow(dead_code)]
 pub fn hash_file(path: &Path) -> Result<String, io::Error> {
     let file = File::open(path)?;
-
-    let reader = BufReader::with_capacity(READ_BUFFER, file);
-
-    let hex = get_hex(reader)?;
-
-    let hashed_string = format_hash(hex);
-
-    Ok(hashed_string)
+    hash_reader(file)
 }
 
 #[cfg(test)]
