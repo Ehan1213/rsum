@@ -1,6 +1,6 @@
 [package]
 name = "rsum"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Fast parallel SHA-256 hashing for files and directories"
 license = "MIT"
