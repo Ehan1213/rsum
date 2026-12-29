@@ -484,12 +484,20 @@ mod tests {
             (sub.join("empty.txt"), b"".as_slice()),
         ];
 
+        let output_opts = OutputOptions {
+            binary: false,
+            tag: false,
+            zero: false,
+            theme: Theme::plain(),
+        };
         let mut expected_lines = Vec::new();
         let mut expected_bytes = 0u64;
         for (path, data) in &files {
             fs::write(path, data).unwrap();
             let digest = Algorithm::Sha256.hash_reader(*data).unwrap();
-            expected_lines.push(format!("{digest}  {}", path.display()));
+            let mut line = Vec::new();
+            write_digest_line(&mut line, "SHA256", &digest, path, output_opts).unwrap();
+            expected_lines.push(String::from_utf8(line).unwrap().trim_end().to_string());
             expected_bytes += data.len() as u64;
         }
         expected_lines.sort();
@@ -501,12 +509,7 @@ mod tests {
             &[dir.path().to_path_buf()],
             PipelineConfig {
                 algo: Algorithm::Sha256,
-                output_opts: OutputOptions {
-                    binary: false,
-                    tag: false,
-                    zero: false,
-                    theme: Theme::plain(),
-                },
+                output_opts,
                 verbose: false,
                 tracker: Some(&tracker),
                 filter: &default_filter,
