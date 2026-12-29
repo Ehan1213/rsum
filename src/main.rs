@@ -697,6 +697,14 @@ fn main() -> ExitCode {
     let stderr_theme = Theme::resolve(cli.color, stderr_is_tty);
 
     let input_paths = if cli.paths.is_empty() {
+        if io::stdin().is_terminal() {
+            eprintln!("rsum: no input files specified");
+            eprintln!("usage: rsum [OPTIONS] [PATHS]...");
+            eprintln!(
+                "Tip: pipe data into rsum, pass '-' to read from stdin, or run 'rsum --help'."
+            );
+            return ExitCode::FAILURE;
+        }
         vec![PathBuf::from("-")]
     } else {
         cli.paths
